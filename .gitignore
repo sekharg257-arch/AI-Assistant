@@ -1,0 +1,12 @@
+﻿.venv/
+__pycache__/
+*.pyc
+vault/
+*.dpapi
+*.db
+*.sqlite*
+models/
+bin/*.exe
+*.bin
+*.onnx
+.env

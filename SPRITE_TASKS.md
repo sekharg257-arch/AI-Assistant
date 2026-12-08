@@ -1,0 +1,93 @@
+# Sprite GSD Task & Progress Log (`SPRITE_TASKS.md`)
+
+Structured progress tracking for **Tier 3 (`T3 Deep/Loop`)** workflows (`morning_brief`, `deep_research`, `code_assistant`, `row_level_ml`, `scheduled_monitor`).
+
+## Active & Recent Runs
+- [x] **Project Sprite Core Setup** — `sprite-fast` (Ollama), 5-language voices, Holographic HUD (`http://127.0.0.1:8765`), and Vault initialized.
+- [x] **[2026-12-07 09:08] morning_brief** — Saved morning_brief_20261207_0908.md
+- [x] **[2026-12-07 09:11] morning_brief** — Saved morning_brief_20261207_0911.md
+- [x] **[2026-12-07 09:18] morning_brief** — Saved morning_brief_20261207_0918.md
+- [x] **[2026-12-07 09:47] morning_brief** — Saved morning_brief_20261207_0947.md
+- [x] **[2026-12-07 10:54] morning_brief** — Saved morning_brief_20261207_1054.md
+- [x] **[2026-12-07 10:56] morning_brief** — Saved morning_brief_20261207_1056.md
+- [x] **[2026-12-07 10:57] morning_brief** — Saved morning_brief_20261207_1057.md
+- [x] **[2026-12-07 11:00] morning_brief** — Saved morning_brief_20261207_1100.md
+- [x] **[2026-12-07 11:19] morning_brief** — Saved morning_brief_20261207_1119.md
+- [x] **[2026-12-07 11:25] morning_brief** — Saved morning_brief_20261207_1125.md
+- [x] **[2026-12-07 11:26] morning_brief** — Saved morning_brief_20261207_1126.md
+- [x] **[2026-12-07 11:33] morning_brief** — Saved morning_brief_20261207_1133.md
+- [x] **[2026-12-07 11:34] morning_brief** — Saved morning_brief_20261207_1134.md
+- [x] **[2026-12-07 11:49] morning_brief** — Saved morning_brief_20261207_1149.md
+- [x] **[2026-12-07 12:01] morning_brief** — Saved morning_brief_20261207_1201.md
+- [x] **[2026-12-07 13:03] morning_brief** — Saved morning_brief_20261207_1303.md
+- [x] **[2026-12-07 13:13] morning_brief** — Saved morning_brief_20261207_1313.md
+- [x] **[2026-12-07 13:14] morning_brief** — Saved morning_brief_20261207_1314.md
+- [x] **[2026-12-07 13:16] morning_brief** — Saved morning_brief_20261207_1316.md
+- [x] **[2026-12-07 13:18] morning_brief** — Saved morning_brief_20261207_1318.md
+- [x] **[2026-12-07 13:24] morning_brief** — Saved morning_brief_20261207_1324.md
+- [x] **[2026-12-07 13:30] morning_brief** — Saved morning_brief_20261207_1330.md
+- [x] **[2026-12-07 14:17] morning_brief** — Saved morning_brief_20261207_1417.md
+- [x] **[2026-12-07 14:19] morning_brief** — Saved morning_brief_20261207_1419.md
+- [x] **[2026-12-07 14:30] morning_brief** — Saved morning_brief_20261207_1430.md
+- [x] **[2026-12-07 14:48] morning_brief** — Saved morning_brief_20261207_1448.md
+- [x] **[2026-12-07 14:51] morning_brief** — Saved morning_brief_20261207_1451.md
+- [x] **[2026-12-07 15:13] morning_brief** — Saved morning_brief_20261207_1513.md
+- [x] **[2026-12-07 15:15] morning_brief** — Saved morning_brief_20261207_1515.md
+- [x] **[2026-12-07 15:35] morning_brief** — Saved morning_brief_20261207_1535.md
+- [x] **[2026-12-07 15:37] morning_brief** — Saved morning_brief_20261207_1537.md
+- [x] **[2026-12-07 21:34] morning_brief** — Saved morning_brief_20261207_2134.md
+- [x] **[2026-12-07 21:34] Meeting: Quick Call Notes** — 1 action item(s) saved to meeting_20261207_213454.md
+- [x] **[2026-12-07 21:39] morning_brief** — Saved morning_brief_20261207_2139.md
+- [x] **[2026-12-07 21:39] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_213943.md
+- [x] **[2026-12-07 21:42] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_214216.md
+- [x] **[2026-12-07 21:44] morning_brief** — Saved morning_brief_20261207_2144.md
+- [x] **[2026-12-07 21:44] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_214444.md
+- [x] **[2026-12-07 21:52] morning_brief** — Saved morning_brief_20261207_2152.md
+- [x] **[2026-12-07 21:52] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_215241.md
+- [x] **[2026-12-07 22:05] morning_brief** — Saved morning_brief_20261207_2205.md
+- [x] **[2026-12-07 22:05] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_220530.md
+- [x] **[2026-12-07 22:08] morning_brief** — Saved morning_brief_20261207_2208.md
+- [x] **[2026-12-07 22:08] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261207_220810.md
+- [x] **[2026-12-08 06:48] morning_brief** — Saved morning_brief_20261208_0648.md
+- [x] **[2026-12-08 06:48] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_064828.md
+- [x] **[2026-12-08 09:37] morning_brief** — Saved morning_brief_20261208_0937.md
+- [x] **[2026-12-08 09:37] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_093734.md
+- [x] **[2026-12-08 09:38] morning_brief** — Saved morning_brief_20261208_0938.md
+- [x] **[2026-12-08 09:38] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_093826.md
+- [x] **[2026-12-08 09:38] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_093840.md
+- [x] **[2026-12-08 09:39] morning_brief** — Saved morning_brief_20261208_0939.md
+- [x] **[2026-12-08 09:39] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_093933.md
+- [x] **[2026-12-08 09:39] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_093943.md
+- [x] **[2026-12-08 10:37] morning_brief** — Saved morning_brief_20261208_1037.md
+- [x] **[2026-12-08 10:38] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_103838.md
+- [x] **[2026-12-08 10:38] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_103853.md
+- [x] **[2026-12-08 10:39] morning_brief** — Saved morning_brief_20261208_1039.md
+- [x] **[2026-12-08 10:41] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_104124.md
+- [x] **[2026-12-08 10:41] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_104136.md
+- [x] **[2026-12-08 10:42] morning_brief** — Saved morning_brief_20261208_1042.md
+- [x] **[2026-12-08 10:42] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_104257.md
+- [x] **[2026-12-08 10:43] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_104309.md
+- [x] **[2026-12-08 10:43] morning_brief** — Saved morning_brief_20261208_1043.md
+- [x] **[2026-12-08 10:43] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_104356.md
+- [x] **[2026-12-08 10:44] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_104403.md
+- [x] **[2026-12-08 10:47] morning_brief** — Saved morning_brief_20261208_1047.md
+- [x] **[2026-12-08 10:47] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_104759.md
+- [x] **[2026-12-08 10:48] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_104809.md
+- [x] **[2026-12-08 10:52] morning_brief** — Saved morning_brief_20261208_1052.md
+- [x] **[2026-12-08 10:52] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_105239.md
+- [x] **[2026-12-08 10:52] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_105248.md
+- [x] **[2026-12-08 11:38] morning_brief** — Saved morning_brief_20261208_1138.md
+- [x] **[2026-12-08 11:38] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_113838.md
+- [x] **[2026-12-08 11:38] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_113851.md
+- [x] **[2026-12-08 11:39] morning_brief** — Saved morning_brief_20261208_1139.md
+- [x] **[2026-12-08 11:39] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_113949.md
+- [x] **[2026-12-08 11:39] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_113959.md
+- [x] **[2026-12-08 11:43] morning_brief** — Saved morning_brief_20261208_1143.md
+- [x] **[2026-12-08 11:43] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_114318.md
+- [x] **[2026-12-08 11:43] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_114332.md
+- [x] **[2026-12-08 11:44] morning_brief** — Saved morning_brief_20261208_1144.md
+- [x] **[2026-12-08 11:44] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_114447.md
+- [x] **[2026-12-08 11:45] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_114500.md
+- [x] **[2026-12-08 11:49] morning_brief** — Saved morning_brief_20261208_1149.md
+- [x] **[2026-12-08 11:49] Meeting: Sync Call** — 1 action item(s) saved to meeting_20261208_114910.md
+- [x] **[2026-12-08 11:49] Meeting: Meeting Summary** — 1 action item(s) saved to meeting_20261208_114922.md

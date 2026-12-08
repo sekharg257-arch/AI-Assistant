@@ -1,0 +1,558 @@
+"""Sprite 5-Language Conversational Female Voice Engine (0 MB GPU VRAM).
+
+Priority chain:
+  1. Google Cloud TTS Chirp 3: HD (`GOOGLE_TTS_API_KEY` -> `*-Chirp3-HD-Aoede`)
+  2. Sarvam AI Bulbul v3 (`SARVAM_API_KEY`)
+  3. Free Zero-Key Native Neural Voices (`edge-tts` + `pygame.mixer`):
+       - Telugu (`te`, \\u0C00-\\u0C7F): `te-IN-ShrutiNeural`
+       - Tamil (`ta`, \\u0B80-\\u0BFF): `ta-IN-PallaviNeural`
+       - Malayalam (`ml`, \\u0D00-\\u0D7F): `ml-IN-SobhanaNeural`
+       - Kannada (`kn`, \\u0C80-\\u0CFF): `kn-IN-SapnaNeural`
+       - Indian English (`en`): `en-IN-NeerjaNeural`
+     Tuned with `rate="+2%"`, `pitch="+2Hz"`.
+  4. Offline Fallback: Windows SAPI5 female voice (`pyttsx3`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from typing import Any
+import wave
+
+from dotenv import load_dotenv
+import pyttsx3
+import requests
+import speech_recognition as sr
+
+try:
+    import edge_tts
+except Exception:  # pragma: no cover
+    edge_tts = None
+
+try:
+    import pygame
+except Exception:  # pragma: no cover
+    pygame = None
+
+try:
+    import pyautogui
+except Exception:  # pragma: no cover
+    pyautogui = None
+
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env", override=False)
+
+LANGUAGE_VOICES: dict[str, str] = {
+    "te": "te-IN-ShrutiNeural",
+    "ta": "ta-IN-PallaviNeural",
+    "ml": "ml-IN-SobhanaNeural",
+    "kn": "kn-IN-SapnaNeural",
+    "en": "en-IN-NeerjaNeural",
+}
+
+CHIRP3_VOICES: dict[str, tuple[str, str]] = {
+    "te": ("te-IN", "te-IN-Chirp3-HD-Aoede"),
+    "ta": ("ta-IN", "ta-IN-Chirp3-HD-Aoede"),
+    "ml": ("ml-IN", "ml-IN-Chirp3-HD-Aoede"),
+    "kn": ("kn-IN", "kn-IN-Chirp3-HD-Aoede"),
+    "en": ("en-IN", "en-IN-Chirp3-HD-Aoede"),
+}
+
+LANGUAGE_BCP47: dict[str, str] = {
+    "en": "en-IN",
+    "english": "en-IN",
+    "en-in": "en-IN",
+    "te": "te-IN",
+    "telugu": "te-IN",
+    "te-in": "te-IN",
+    "ta": "ta-IN",
+    "tamil": "ta-IN",
+    "ta-in": "ta-IN",
+    "ml": "ml-IN",
+    "malayalam": "ml-IN",
+    "ml-in": "ml-IN",
+    "kn": "kn-IN",
+    "kannada": "kn-IN",
+    "kn-in": "kn-IN",
+}
+
+SCRIPT_RANGES: list[tuple[str, re.Pattern[str]]] = [
+    ("te", re.compile(r"[\u0C00-\u0C7F]")),
+    ("ta", re.compile(r"[\u0B80-\u0BFF]")),
+    ("ml", re.compile(r"[\u0D00-\u0D7F]")),
+    ("kn", re.compile(r"[\u0C80-\u0CFF]")),
+]
+
+NEURAL_RATE = "+2%"
+NEURAL_PITCH = "+2Hz"
+
+GOOGLE_TTS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
+SARVAM_TTS_URL = "https://api.sarvam.ai/text-to-speech"
+
+_ABBREV_EXPANSIONS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bVRAM\b"), "V RAM"),
+    (re.compile(r"\bGPU\b"), "G P U"),
+    (re.compile(r"\bCPU\b"), "C P U"),
+    (re.compile(r"\bAPI\b"), "A P I"),
+    (re.compile(r"\bLLM\b"), "language model"),
+    (re.compile(r"\bTTS\b"), "voice engine"),
+    (re.compile(r"\bSTT\b"), "speech recognition"),
+    (re.compile(r"\bMCP\b"), "tool bridge"),
+    (re.compile(r"\bCSV\b"), "C S V"),
+    (re.compile(r"\bUI\b"), "screen"),
+    (re.compile(r"\bMiB\b"), "megabytes"),
+    (re.compile(r"\bMB\b"), "megabytes"),
+    (re.compile(r"\bGB\b"), "gigabytes"),
+    (re.compile(r"\bKB\b"), "kilobytes"),
+    (re.compile(r"\bHz\b"), "hertz"),
+]
+
+
+def detect_text_language(text: str, active_language: str = "en") -> str:
+    for code, pattern in SCRIPT_RANGES:
+        if pattern.search(text):
+            return code
+    return active_language if active_language in LANGUAGE_VOICES else "en"
+
+
+def normalize_lang_code(lang: str) -> str:
+    bcp = LANGUAGE_BCP47.get(lang.strip().lower(), "en-IN")
+    return bcp.split("-")[0]
+
+
+def humanize_for_speech(text: str) -> str:
+    cleaned = re.sub(r"```[\s\S]*?```", ", I placed the code on screen, ", text)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    cleaned = re.sub(r"https?://\S+", "", cleaned)
+    cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
+    cleaned = re.sub(r"[*_#>~|]+", " ", cleaned)
+    for pattern, replacement in _ABBREV_EXPANSIONS:
+        cleaned = pattern.sub(replacement, cleaned)
+    cleaned = re.sub(r"\s*[;\n]+\s*", ". ", cleaned)
+    cleaned = re.sub(r"\s*/\s*", " or ", cleaned)
+    cleaned = re.sub(r"\s+-\s+", ", ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def find_voice_access_path() -> str | None:
+    sys_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    candidate = sys_root / "System32" / "voiceaccess.exe"
+    if candidate.exists():
+        return str(candidate)
+    return shutil.which("voiceaccess.exe")
+
+
+def list_audio_devices() -> dict[str, list[dict[str, Any]]]:
+    inputs: list[dict[str, Any]] = []
+    outputs: list[dict[str, Any]] = []
+    try:
+        import pyaudio
+
+        pa = pyaudio.PyAudio()
+        try:
+            for idx in range(pa.get_device_count()):
+                info = pa.get_device_info_by_index(idx)
+                rec = {
+                    "index": idx,
+                    "name": info.get("name", "Unknown"),
+                    "sample_rate": int(info.get("defaultSampleRate", 0)),
+                    "input_channels": int(info.get("maxInputChannels", 0)),
+                    "output_channels": int(info.get("maxOutputChannels", 0)),
+                }
+                if rec["input_channels"] > 0:
+                    inputs.append(rec)
+                if rec["output_channels"] > 0:
+                    outputs.append(rec)
+        finally:
+            pa.terminate()
+    except Exception as exc:
+        inputs.append({"error": str(exc)})
+    return {"inputs": inputs, "outputs": outputs}
+
+
+class _OfflineSAPI5Fallback:
+    def __init__(self, rate: int = 185):
+        self.rate = rate
+        self._queue: queue.Queue[tuple[str | None, threading.Event | None]] = queue.Queue()
+        self._ready = threading.Event()
+        self.init_error: Exception | None = None
+        self.selected_voice_name: str = ""
+        self._thread = threading.Thread(target=self._worker, daemon=True, name="SpriteSAPI5Fallback")
+        self._thread.start()
+        self._ready.wait(timeout=5.0)
+
+    def _worker(self) -> None:
+        com_ok = False
+        try:
+            import pythoncom
+
+            pythoncom.CoInitialize()
+            com_ok = True
+        except Exception:
+            pass
+
+        engine = None
+        try:
+            engine = pyttsx3.init()
+            engine.setProperty("rate", self.rate)
+            voices = engine.getProperty("voices") or []
+            female = next(
+                (v for v in voices if any(k in v.name.lower() for k in ("zira", "heera", "female", "neerja", "pallavi"))),
+                voices[0] if voices else None,
+            )
+            if female is not None:
+                engine.setProperty("voice", female.id)
+                self.selected_voice_name = female.name
+        except Exception as exc:
+            self.init_error = exc
+        finally:
+            self._ready.set()
+
+        while True:
+            text, done = self._queue.get()
+            if text is None:
+                if done:
+                    done.set()
+                break
+            try:
+                if engine is not None and text.strip():
+                    engine.say(text)
+                    engine.runAndWait()
+            except Exception as exc:
+                print(f"[SAPI5 Fallback Error] {exc}", file=sys.stderr)
+            finally:
+                if done:
+                    done.set()
+
+        if com_ok:
+            try:
+                import pythoncom
+
+                pythoncom.CoUninitialize()
+            except Exception:
+                pass
+
+    def speak(self, text: str) -> None:
+        if self.init_error is not None:
+            return
+        evt = threading.Event()
+        self._queue.put((text, evt))
+        evt.wait(timeout=60.0)
+
+    def close(self) -> None:
+        evt = threading.Event()
+        self._queue.put((None, evt))
+        evt.wait(timeout=2.0)
+
+
+class SpriteMouth:
+    """5-language female speaker: Google Chirp3 HD -> Sarvam Bulbul v3 -> Edge-TTS -> SAPI5."""
+
+    def __init__(
+        self,
+        active_language: str = "en",
+        rate: str = NEURAL_RATE,
+        pitch: str = NEURAL_PITCH,
+        offline_rate: int = 185,
+    ):
+        self.active_language = normalize_lang_code(active_language)
+        self.rate = rate
+        self.pitch = pitch
+        self._lock = threading.Lock()
+        self._mixer_ready = False
+        self.last_voice_used: str = ""
+        self._fallback = _OfflineSAPI5Fallback(rate=offline_rate)
+        self._init_mixer()
+
+    def set_language(self, lang: str) -> str:
+        self.active_language = normalize_lang_code(lang)
+        return self.active_language
+
+    def _init_mixer(self) -> None:
+        if pygame is None:
+            return
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init()
+            self._mixer_ready = True
+        except Exception:
+            self._mixer_ready = False
+
+    def _play_audio_file(self, audio_path: str) -> None:
+        assert pygame is not None
+        if not self._mixer_ready:
+            self._init_mixer()
+        if not self._mixer_ready:
+            raise RuntimeError("pygame.mixer unavailable.")
+        pygame.mixer.music.load(audio_path)
+        pygame.mixer.music.play()
+        while pygame.mixer.music.get_busy():
+            time.sleep(0.05)
+        try:
+            pygame.mixer.music.unload()
+        except Exception:
+            pass
+
+    def _try_google_chirp3_tts(self, text: str, lang_code: str) -> str | None:
+        api_key = os.environ.get("GOOGLE_TTS_API_KEY", "").strip()
+        if not api_key or pygame is None:
+            return None
+        bcp47, voice_name = CHIRP3_VOICES.get(lang_code, CHIRP3_VOICES["en"])
+        payload = {
+            "input": {"text": text[:2000]},
+            "voice": {"languageCode": bcp47, "name": voice_name},
+            "audioConfig": {"audioEncoding": "MP3"},
+        }
+        tmp_path = ""
+        try:
+            resp = requests.post(f"{GOOGLE_TTS_URL}?key={api_key}", json=payload, timeout=15.0)
+            resp.raise_for_status()
+            audio_b64 = resp.json().get("audioContent", "")
+            if not audio_b64:
+                return None
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
+                tmp.write(base64.b64decode(audio_b64))
+                tmp_path = tmp.name
+            self._play_audio_file(tmp_path)
+            return voice_name
+        except Exception as exc:
+            print(f"[SpriteMouth Google Chirp3 fallback] {exc}", file=sys.stderr)
+            return None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+    def _try_sarvam_tts(self, text: str, lang_code: str) -> str | None:
+        if os.environ.get("SARVAM_ENABLED", "1").strip() == "0":
+            return None
+        api_key = os.environ.get("SARVAM_API_KEY", "").strip()
+        if not api_key or pygame is None:
+            return None
+        bcp47 = LANGUAGE_BCP47.get(lang_code, "en-IN")
+        model = os.environ.get("SARVAM_TTS_MODEL", "bulbul:v3")
+        speaker = os.environ.get("SARVAM_SPEAKER", "ritu")
+        payload = {
+            "text": text[:1400],
+            "target_language_code": bcp47,
+            "speaker": speaker,
+            "model": model,
+        }
+        headers = {"api-subscription-key": api_key, "Content-Type": "application/json"}
+        tmp_path = ""
+        try:
+            resp = requests.post(SARVAM_TTS_URL, json=payload, headers=headers, timeout=15.0)
+            resp.raise_for_status()
+            audios = resp.json().get("audios") or []
+            if not audios:
+                return None
+            raw_audio = base64.b64decode(audios[0])
+            suffix = ".mp3" if raw_audio[:3] == b"ID3" else ".wav"
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                tmp.write(raw_audio)
+                tmp_path = tmp.name
+            self._play_audio_file(tmp_path)
+            return f"sarvam:{model}:{speaker}:{bcp47}"
+        except Exception as exc:
+            print(f"[SpriteMouth Sarvam fallback] {exc}", file=sys.stderr)
+            return None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+    async def _synthesize_edge_tts(self, text: str, voice: str, out_path: str) -> None:
+        assert edge_tts is not None
+        communicate = edge_tts.Communicate(text=text, voice=voice, rate=self.rate, pitch=self.pitch)
+        await communicate.save(out_path)
+
+    def _try_edge_tts(self, text: str, lang_code: str) -> str | None:
+        if edge_tts is None or pygame is None:
+            return None
+        voice_id = LANGUAGE_VOICES.get(lang_code, LANGUAGE_VOICES["en"])
+        tmp_path = ""
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
+                tmp_path = tmp.name
+            asyncio.run(self._synthesize_edge_tts(text, voice_id, tmp_path))
+            self._play_audio_file(tmp_path)
+            return voice_id
+        except Exception as exc:
+            print(f"[SpriteMouth EdgeTTS fallback -> SAPI5] {exc}", file=sys.stderr)
+            return None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+    def speak(self, text: str, wait: bool = True, language: str | None = None) -> str:
+        load_dotenv(BASE_DIR / ".env", override=False)
+        spoken = humanize_for_speech(text)
+        if not spoken:
+            return ""
+
+        resolved_lang = (
+            normalize_lang_code(language)
+            if language
+            else detect_text_language(spoken, active_language=self.active_language)
+        )
+
+        def _do_speak() -> str:
+            with self._lock:
+                for fn in (self._try_google_chirp3_tts, self._try_sarvam_tts, self._try_edge_tts):
+                    used = fn(spoken, resolved_lang)
+                    if used:
+                        self.last_voice_used = used
+                        return used
+
+                self._fallback.speak(spoken)
+                self.last_voice_used = f"sapi5:{self._fallback.selected_voice_name or 'default'}"
+                return self.last_voice_used
+
+        if wait:
+            return _do_speak()
+        threading.Thread(target=_do_speak, daemon=True).start()
+        return LANGUAGE_VOICES.get(resolved_lang, LANGUAGE_VOICES["en"])
+
+    def verify_audio_output(
+        self,
+        phrase: str = "Vanakkam! Sprite is online and ready to help.",
+        language: str | None = None,
+    ) -> tuple[bool, str]:
+        used = self.speak(phrase, wait=True, language=language)
+        return bool(used), used
+
+    @staticmethod
+    def toggle_narrator() -> str:
+        if pyautogui is None:
+            return "pyautogui unavailable; press Win + Ctrl + Enter manually."
+        pyautogui.hotkey("win", "ctrl", "enter")
+        return "Toggled Windows Narrator."
+
+    @staticmethod
+    def launch_voice_access() -> str:
+        exe = find_voice_access_path()
+        if not exe:
+            return "voiceaccess.exe was not found on this Windows system."
+        subprocess.Popen([exe], shell=False)
+        return f"Launched Windows Voice Access ({exe})."
+
+    def close(self) -> None:
+        self._fallback.close()
+        if pygame is not None and self._mixer_ready:
+            try:
+                pygame.mixer.quit()
+            except Exception:
+                pass
+
+
+class SpriteEars:
+    """5-language microphone listener (en-IN, te-IN, ta-IN, ml-IN, kn-IN)."""
+
+    WAKE_PATTERN = re.compile(r"\b(?:hey\s+)?sprite\b[\s,:;-]*(.*)", re.IGNORECASE)
+
+    def __init__(
+        self,
+        language: str = "en-IN",
+        device_index: int | None = None,
+        calibration_sec: float = 0.5,
+    ):
+        self.language = LANGUAGE_BCP47.get(language.lower(), language)
+        self.device_index = device_index
+        self.calibration_sec = calibration_sec
+        self.recognizer = sr.Recognizer()
+        self.recognizer.dynamic_energy_threshold = True
+        self.recognizer.pause_threshold = 0.65
+        self._whisper_model: Any = None
+        self._whisper_checked = False
+
+    def set_language(self, language_or_name: str) -> str:
+        self.language = LANGUAGE_BCP47.get(language_or_name.strip().lower(), "en-IN")
+        return self.language
+
+    def _get_whisper(self) -> Any:
+        if self._whisper_checked:
+            return self._whisper_model
+        self._whisper_checked = True
+        try:
+            from faster_whisper import WhisperModel
+
+            self._whisper_model = WhisperModel("base", device="cpu", compute_type="int8")
+        except Exception:
+            self._whisper_model = None
+        return self._whisper_model
+
+    def calibrate(self) -> None:
+        with sr.Microphone(device_index=self.device_index) as source:
+            self.recognizer.adjust_for_ambient_noise(source, duration=self.calibration_sec)
+
+    def _transcribe(self, audio: sr.AudioData) -> str | None:
+        whisper = self._get_whisper()
+        if whisper is not None:
+            buf = io.BytesIO(audio.get_wav_data(convert_rate=16000, convert_width=2))
+            with wave.open(buf, "rb"):
+                pass
+            buf.seek(0)
+            lang_short = self.language.split("-")[0]
+            segments, _ = whisper.transcribe(buf, beam_size=1, language=lang_short)
+            text = " ".join(s.text.strip() for s in segments).strip()
+            if text:
+                return text
+
+        last_err: Exception | None = None
+        for attempt in range(3):
+            try:
+                return self.recognizer.recognize_google(audio, language=self.language)
+            except sr.UnknownValueError:
+                return None
+            except sr.RequestError as exc:
+                last_err = exc
+                time.sleep(0.4 * (attempt + 1))
+        if last_err is not None:
+            raise RuntimeError(f"Speech recognition failed: {last_err}")
+        return None
+
+    def extract_after_wake_word(self, transcript: str) -> str | None:
+        match = self.WAKE_PATTERN.search(transcript)
+        if not match:
+            return None
+        rest = match.group(1).strip()
+        return rest if rest else "__WAKE_ONLY__"
+
+    def strip_wake_prefix(self, transcript: str) -> str:
+        return re.sub(r"^(?:hey\s+)?sprite\b[\s,:;-]*", "", transcript.strip(), flags=re.IGNORECASE).strip()
+
+    def listen_once(
+        self,
+        timeout: float = 6.0,
+        phrase_time_limit: float = 12.0,
+        require_wake_word: bool = False,
+    ) -> str | None:
+        with sr.Microphone(device_index=self.device_index) as source:
+            audio = self.recognizer.listen(source, timeout=timeout, phrase_time_limit=phrase_time_limit)
+        transcript = self._transcribe(audio)
+        if not transcript:
+            return None
+        if require_wake_word:
+            return self.extract_after_wake_word(transcript)
+        return transcript.strip()

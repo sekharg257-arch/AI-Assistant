@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "sprite_tools": {
+      "command": "C:\\SpriteAssistant\\.venv\\Scripts\\python.exe",
+      "args": [
+        "C:\\SpriteAssistant\\sprite_mcp.py"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
